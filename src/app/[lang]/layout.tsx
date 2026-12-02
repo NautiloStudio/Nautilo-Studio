@@ -72,7 +72,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           <PullToRefresh />
           <ScrollToHash />
         </LocaleProvider>
-        {/* Cookieless page-view counts in Vercel (Analytics tab). Conversions show up as visits to /thanks/... */}
+        {/* Cookieless page-view counts in Vercel (Analytics tab). Conversions show up as visits to /thankyou. */}
         <Suspense fallback={null}>
           <Analytics />
         </Suspense>
