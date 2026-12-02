@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { track } from "@vercel/analytics";
-import NautilusLoader from "@/components/NautilusLoader";
+import { LEAD_KIND_KEY } from "@/components/ThanksCopy";
 import { useLocale } from "@/i18n/LocaleProvider";
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -17,26 +18,9 @@ export default function ContactForm({ variant = "talk" }: { variant?: Variant })
   // False until React has hydrated, so the form can never submit natively.
   const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
   const { t, href, lang } = useLocale();
+  const router = useRouter();
   const form = t.form;
   const text = form[variant];
-  // The form's height when sent, so the thank-you panel takes its exact place.
-  const [height, setHeight] = useState<number>();
-  // 0 to 1: the nautilus chambers light up one by one before the thanks appear.
-  const [fill, setFill] = useState(0);
-  const panel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (status !== "sent") return;
-    panel.current?.focus();
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1400;
-    const start = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
-      const progress = duration ? Math.min(1, (now - start) / duration) : 1;
-      setFill(progress);
-      if (progress < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [status]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,8 +28,8 @@ export default function ContactForm({ variant = "talk" }: { variant?: Variant })
     const data = new FormData(target);
     setStatus("sending");
 
-    // The server saves the lead and emails the team (see app/api/lead). On success the form
-    // turns into a thank-you panel in place; each lead is counted in the leads table.
+    // The server saves the lead and emails the team (see app/api/lead). On success the visitor
+    // moves to /thankyou, which Vercel Analytics counts as a conversion.
     // `page` records where the form was sent from, so each lead shows which page brought it.
     const page = window.location.pathname;
     try {
@@ -64,10 +48,15 @@ export default function ContactForm({ variant = "talk" }: { variant?: Variant })
         }),
       });
       if (!response.ok) throw new Error(`Lead request failed: ${response.status}`);
-      setHeight(target.offsetHeight);
+      target.reset();
       setStatus("sent");
       // Custom event for Vercel Web Analytics (shown on plans that include custom events).
       track("Lead", { type: variant, page, lang });
+      // Tells /thankyou which form was sent, so it shows the matching text.
+      try {
+        sessionStorage.setItem(LEAD_KIND_KEY, variant);
+      } catch {}
+      router.push(href("/thankyou"));
     } catch (err) {
       console.error(err);
       setStatus("error");
@@ -76,25 +65,9 @@ export default function ContactForm({ variant = "talk" }: { variant?: Variant })
 
   if (status === "sent") {
     return (
-      <div
-        ref={panel}
-        role="status"
-        tabIndex={-1}
-        style={{ minHeight: height }}
-        className="flex flex-col items-center justify-center rounded-2xl bg-white/5 p-8 text-center ring-1 ring-white/15 focus:outline-none"
-      >
-        {/* Cream circle so the blue shell stays visible on both the dark and the blue card. */}
-        <span className="rounded-full bg-offwhite p-5">
-          <NautilusLoader progress={fill} className="block h-20 w-20" />
-        </span>
-        {fill >= 1 && (
-          <>
-            <p className="rise mt-6 font-display text-2xl font-semibold text-cyan">{text.sentTitle}</p>
-            <p className="rise mt-3 max-w-sm text-offwhite/80" style={{ "--i": 1 } as React.CSSProperties}>
-              {text.sentText}
-            </p>
-          </>
-        )}
+      <div role="status" className="self-center rounded-2xl bg-white/5 p-8">
+        <p className="font-display text-2xl font-semibold text-cyan">{text.sentTitle}</p>
+        <p className="mt-3 text-offwhite/80">{text.sentText}</p>
       </div>
     );
   }
