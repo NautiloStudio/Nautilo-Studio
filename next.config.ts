@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
       { source: "/:lang(es|fr|de|it)/amazon-seo", destination: `/:lang${merged}`, permanent: true },
       { source: `/:slug(${services})`, destination: "/services/:slug", permanent: true },
       { source: `/:lang(es|fr|de|it)/:slug(${services})`, destination: "/:lang/services/:slug", permanent: true },
+      // The two thank-you pages became one, /thankyou (December 2026).
+      { source: "/thanks/:kind(review|message)", destination: "/thankyou", permanent: true },
+      { source: "/:lang(es|fr|de|it)/thanks/:kind(review|message)", destination: "/:lang/thankyou", permanent: true },
     ];
   },
   turbopack: {
